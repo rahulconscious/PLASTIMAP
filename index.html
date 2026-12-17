@@ -268,33 +268,36 @@ $('send').onclick=()=>{
 const LINES=['We mapped every continent.','We mapped our roads. Our cities. Our world.','But we never built a network to map the plastic around us.','Every unreported location is a blind spot.','Photograph it. GPS tags it. It appears on the map.','What if every citizen could help map plastic pollution?','PLASTIMAP. See it. Tag it. Track it. Clean it.'];
 const cv=$('sky'),g=cv.getContext('2d');
 const dots=Array.from({length:700},(_,i)=>{const y=1-2*(i+.5)/700,r=Math.sqrt(1-y*y),a=i*2.39996;return[Math.cos(a)*r,y,Math.sin(a)*r]});
-let start=0,raf,step=-1;
+let start=0,raf,step=-1,calm=false;
 function frame(t){
   start||=t;const s=(t-start)/1000,i=Math.min(6,Math.floor(s/2.6));
-  const W=cv.width=cv.clientWidth,H=cv.height=cv.clientHeight,R=Math.min(W,H)*(.25+Math.min(s,16)*.025);
+  const W=cv.width=cv.clientWidth,H=cv.height=cv.clientHeight,R=Math.min(W,H)*(.25+(calm?16:Math.min(s,16))*.025);
   dots.forEach(([x,y,z],n)=>{
-    const c=Math.cos(s*.25),q=Math.sin(s*.25),X=x*c+z*q,Z=z*c-x*q;
+    const a=calm?0:s*.25,c=Math.cos(a),q=Math.sin(a),X=x*c+z*q,Z=z*c-x*q;
     if(Z<0)return;
     const marked=i>=3&&n%9===0&&n/700<(s-7.8)/6;
     g.fillStyle=marked?'#c6ff3d':`rgba(80,${i==2?110:190},${i==2?110:170},${.2+Z*.6})`;
     g.beginPath();g.arc(W/2+X*R,H/2+y*R,marked?4:1.6,0,7);g.fill();
   });
-  if(i!==step){step=i;$('line').textContent=LINES[i];$('line').animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}],700);if(i==6)finish()}
+  if(i!==step){step=i;$('line').textContent=LINES[i];$('line').animate([{opacity:0,transform:calm?'none':'translateY(12px)'},{opacity:1,transform:'none'}],700);if(i==6)finish()}
   raf=requestAnimationFrame(frame);
 }
 function finish(){$('end').style.display='flex';$('skip').textContent='Enter site'}
 function play(){
   $('intro').style.display='grid';document.body.style.overflow='hidden';
   cancelAnimationFrame(raf);start=0;step=-1;$('end').style.display='none';$('skip').textContent='Skip intro';
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches){g.clearRect(0,0,cv.width,cv.height);$('line').textContent=LINES[6];finish()}
-  else raf=requestAnimationFrame(frame);
+  // Reduced motion: the story still plays, but the globe holds still
+  calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  raf=requestAnimationFrame(frame);
 }
-function leave(){cancelAnimationFrame(raf);$('intro').style.display='none';document.body.style.overflow='';store.set('pm_intro','1');map?.invalidateSize()}
+function leave(){cancelAnimationFrame(raf);$('intro').style.display='none';document.body.style.overflow='';map?.invalidateSize()}
 $('skip').onclick=leave;
 $('replay').onclick=play;
 document.querySelectorAll('[data-end]').forEach(b=>b.onclick=()=>{leave();b.dataset.end==='report'?openReport():$('live').scrollIntoView()});
 render();
-if(!store.get('pm_intro'))play();
+play();
+// Back/forward can restore the page from memory without rerunning the script
+addEventListener('pageshow',e=>{if(e.persisted){$('dlg').close();play()}});
 </script>
 </body>
 </html>
